@@ -12,7 +12,7 @@ h1{font-size:clamp(26px,3vw,41px);margin:0;letter-spacing:-1px}h2{font-size:19px
 .line{justify-content:space-between}summary{cursor:pointer;font-size:17px;font-weight:600}details{margin:9px 0}details p{max-width:880px}details div{background:#e8f2ed;border-radius:8px;padding:13px}input{padding:12px;background:white;border:1px solid #c9d7cd;border-radius:8px;font:inherit;width:min(100%,360px)}#filters{margin:12px 0}#proof img{width:100%;border-radius:12px;margin:15px 0}#proof p{max-width:850px}
 @media(max-width:850px){.layout{grid-template-columns:1fr}video{max-width:250px;margin:auto}#shots{grid-template-columns:repeat(3,1fr)}.metrics{grid-template-columns:1fr 1fr}.box{padding:14px}}
 </style>
-<main><header><b class="logo"><i>▶</i> VideoFactory</b><nav id="nav"><button class="on">成片拆解</button><button>工程实现</button><button>面试拓展 · 20</button></nav></header>
+<main><header><b class="logo"><i>▶</i> VideoFactory</b><nav id="nav"><button class="on">成片拆解</button><button>工程实现</button></nav></header>
 <section><div class="title"><h1>海边日落摄影技巧</h1><nav id="versions"><button class="on">原片</button><button>修订版 · 第 4 镜</button></nav></div>
 <div class="layout"><video controls playsinline preload="metadata" poster="poster.jpg" src="original.mp4"></video><article>
 <div class="metrics"><div><small>成片时长</small><b>45 秒</b></div><div><small>本次执行</small><b id="elapsed">25.43 秒</b></div><div><small>复用镜头</small><b id="reuse">0 / 6</b></div><div><small>视频规格</small><b>1080P</b></div></div>
@@ -22,8 +22,8 @@ h1{font-size:clamp(26px,3vw,41px);margin:0;letter-spacing:-1px}h2{font-size:19px
 <section id="proof" hidden><div class="title"><h1>一次修改，复用五个镜头</h1></div><div class="box"><h2>Vue 3 → FastAPI → Redis → Celery → FFmpeg</h2>
 <p>Web 服务保存任务配置并入队，MySQL 记录进度。Windows Worker 合成逐句语音，根据实际音频长度计算分镜边界，再合并画面与字幕。早期同脚本离线测试累计 163.57 秒完成 10 条 40 秒视频，未包含外部模型和人工审核。</p>
 <p>下图为实际编辑器。修改第 4 镜的标题，保留原片。可在“成片拆解”中切换两个版本，比对 22 秒附近的画面。</p>
-<img src="editor.png" alt="分镜编辑器运行截图"><h2>可演示范围</h2><p>已实测文案分镜、CLIP 标签、BGE 检索、中文配音、字幕、版本渲染。ComfyUI 本机生图暂缓。CRM、飞书、客服和合规审核见面试扩展设计。</p></div></section>
-<section hidden><div class="title"><h1>岗位拓展题</h1><input id="query" placeholder="搜索知识点，例如 幂等、合规、RAG"></div><nav id="filters"></nav><div id="answers"></div></section>
+<img src="editor.png" alt="分镜编辑器运行截图"><h2>可演示范围</h2><p>已实测文案分镜、CLIP 标签、BGE 检索、中文配音、字幕、版本渲染。ComfyUI 本机生图暂缓。CRM、飞书、客服和合规审核尚未接入。</p></div></section>
+
 </main>
 <script src="data.js"></script>
 <script>
@@ -42,8 +42,4 @@ show(n?3:0)}
 tabs('versions',n=>{version(n);video.onloadedmetadata=()=>seek(3);video.src=n?'revision.mp4':'original.mp4'})
 video.ontimeupdate=()=>{const i=boards[v].findIndex(s=>video.currentTime<s.end);show(i<0?5:i)}
 version(0)
-let group=0;const groups=['全部',...new Set(questions.map(q=>q.group))]
-groups.forEach((g,i)=>{const b=document.createElement('button');b.textContent=g;if(!i)b.className='on';$('filters').append(b)})
-function filter(){$('answers').replaceChildren();for(const q of questions){if(group&&groups[group]!==q.group||!JSON.stringify(q).toLowerCase().includes($('query').value.trim().toLowerCase()))continue;const d=document.createElement('details');for(const [tag,t] of [['summary',q.title],['p',q.answer],['div',q.follow]]){const e=document.createElement(tag);e.textContent=t;d.append(e)}$('answers').append(d)}if(!$('answers').children.length)$('answers').textContent='没有匹配题目，试试其他关键词。'}
-tabs('filters',i=>{group=i;filter()});$('query').oninput=filter;filter()
 </script></html>

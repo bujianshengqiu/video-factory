@@ -1,6 +1,6 @@
 # VideoFactory · AI 短视频工程化
 
-[打开在线演示](https://bujianshengqiu.github.io/video-factory/) · [20 道岗位拓展题](面试拓展.md)
+[打开在线演示](https://bujianshengqiu.github.io/video-factory/) · [独立面试手册 · 岗位职责与回答](https://bujianshengqiu.github.io/video-factory/interview.html) · [拓展题文字版](面试拓展.md)
 
 输入选题或导入分镜，生成中文配音、字幕和 1080 × 1920 视频。分镜编辑器支持替换素材、调整顺序、编辑旁白、浏览器本地草稿以及非覆盖式版本渲染。
 

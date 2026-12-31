@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>VideoFactory · 短视频工作台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f4f5;color:#15272b;font:15px/1.6 "Microsoft YaHei",sans-serif}
+header,main{width:min(1190px,94%);margin:auto}header,.row{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{padding:25px 0}b{font-size:22px;letter-spacing:-.7px}b i{color:#087766}small,p{color:#597076;font-size:13px}
+main{display:grid;grid-template-columns:1fr 1.05fr 340px;gap:16px}
+section{background:white;border:1px solid #dfe6e6;border-radius:16px;padding:23px;min-width:0}
+h2{margin:0 0 22px;font-size:19px}label{display:block;margin:18px 0 8px;font-weight:600}
+textarea,select,button,input{font:inherit}textarea,select{width:100%;border:1px solid #cbd6d6;padding:11px;border-radius:9px;background:#fafbfb;resize:vertical}input{width:100%;font-size:13px}
+button{cursor:pointer;border:0;border-radius:8px;background:#087766;color:white;padding:11px 16px;font-weight:600}button:disabled{opacity:.55}
+#submit{width:100%;margin-top:20px}#error{color:#ae3625}article{border-top:1px solid #e3e8e9;padding:16px 0;overflow-wrap:anywhere}
+article button{padding:5px 12px;font-size:13px}#list{max-height:580px;overflow:auto}#list p{margin:5px 0}
+video{width:100%;aspect-ratio:9/16;border-radius:10px;background:#182432;display:block}a{color:#087766;text-decoration:none;font-size:14px}
+#links{display:flex;justify-content:space-between;margin-top:16px}.row>div{flex:1}#count{color:#087766}
+@media(max-width:990px){main{grid-template-columns:1fr 1fr}section:last-child{max-width:390px}}
+@media(max-width:650px){main{grid-template-columns:1fr}}
+</style>
+<script src="/vue.js"></script>
+<style>
+[v-cloak]{display:none}nav{display:flex;gap:6px}nav button{background:transparent;color:#455d60}nav .on{background:#153a3c;color:white}
+#assets{display:block}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;margin-top:22px}
+.grid img{width:100%;height:150px;object-fit:cover;border-radius:9px}.grid article{border:0;background:white;padding:12px;border-radius:14px}
+#assets input{width:min(420px,100%);padding:10px;border-radius:8px;border:1px solid #cbd6d6}
+#assets label{display:inline-block;background:#087766;color:white;cursor:pointer;padding:9px 16px;border-radius:8px;margin:0}
+.row{flex-wrap:wrap}header{flex-wrap:wrap}.mute{background:#dfeae9;color:#275557}details{margin:16px 0;cursor:pointer}summary{font-weight:600}
+#list article.selected{border-left:3px solid #087766;padding-left:10px}h3{font-size:15px}#error{max-width:1190px;margin:auto}
+</style>
+<div id="app" v-cloak>
+<header><b><i>▶</i> VideoFactory</b>
+<nav><button :class="{on:!library}" @click="library=false">视频生产</button><button :class="{on:library}" @click="library=true;refreshAssets()">素材库</button></nav>
+<small>{{vm?'● 虚拟机 · MySQL / Redis':'本机模式'}}　/　9∶16</small></header>
+<p id="error" role="alert">{{error}}</p>
+<main v-show="!library">
+<section><h2>新建视频</h2>
+<label>脚本来源</label><select v-model="mode" @change="topics=mode==='demo'?'手机拍照怎么构图':''"><option value="demo">离线示例</option><option value="ai">DeepSeek 自动分镜</option><option value="file">导入 JSON 分镜</option></select>
+<label>选题</label><textarea v-model="topics" rows="4" placeholder="每行一个选题，最多 10 条" :readonly="mode==='demo'"></textarea>
+<input v-show="mode==='file'" ref="script" type="file" accept=".json">
+<p>{{mode==='ai'?'仅发送选题给 DeepSeek，按接口用量计费。请勿输入敏感信息。':'使用本地素材和 Windows 普通话配音。'}}</p>
+<div class="row"><div><label>画面风格</label><select v-model="style"><option value="paper">暖白纸张</option><option value="night">深蓝夜景</option></select></div><div><label>时长 / 秒</label><select v-model.number="duration"><option v-for="n in [30,40,45,60]">{{n}}</option></select></div></div>
+<button id="submit" @click="submit" :disabled="busy">加入生产队列</button>
+<p>在素材库上传图片或视频并建库，生成时会自动匹配。没有匹配项时使用图文卡片。</p>
+</section>
+<section><div class="row"><h2>生产队列</h2><small id="count">{{jobs.filter(j=>j.status==='done').length}} / {{jobs.length}} 已完成</small></div>
+<div id="list"><article v-for="j in jobs" :key="j.id" :class="{selected:selected===j.id}">
+<div class="row"><strong>{{j.topic}}<small v-if="j.parent"> · 新版本</small></strong><button v-if="j.status==='done'" @click="preview(j.id)">预览</button><button v-if="j.status==='failed'" @click="retry(j.id)">重试</button></div>
+<p>{{j.stage}}</p><small>{{j.id}} · {{j.elapsed||0}} 秒</small></article></div></section>
+<section><h2>成片预览</h2><template v-if="selected"><video controls playsinline preload="metadata" :poster="base+'cover.jpg'" :src="base+'final.mp4'"></video>
+<div id="links"><a v-for="(name,k) in {'下载视频':'final.mp4','文案':'script.json','分镜':'storyboard.json','字幕':'subtitle.ass','报告':'report.json'}" :href="base+name" :download="selected+'-'+name">{{k}}</a></div>
+<a style="display:block;text-align:center;background:#087766;color:white;padding:11px;margin-top:15px;border-radius:8px" :href="'/studio?job='+selected">编辑分镜</a><details><summary>查看分镜与素材提示词</summary><article v-for="s in board"><strong>{{s.heading}}</strong><p>{{s.lines.join('')}}</p><small>{{s.visual_prompt}} · {{s.asset||'图文卡片'}}</small></article></details></template></section>
+</main>
+<main id="assets" v-show="library">
+<section><div class="row"><h2>智能素材库 · {{assets.length}}</h2><label>上传素材<input hidden type="file" multiple accept=".jpg,.jpeg,.png,.mp4,.mov" @change="upload"></label><button class="mute" @click="scan">重新建库</button></div>
+<div class="row"><input v-model="q" @keyup.enter="refreshAssets" placeholder="输入画面描述，例如 海边日落"><button @click="refreshAssets">语义搜索</button><small>{{state}}</small></div>
+<p>使用有描述的文件名，如「海边_日落_沙滩.mp4」。系统提取代表帧、色调和画幅，CLIP 预测标签仅供参考，内容一致的文件合并显示，保留原文件。</p></section>
+<div class="grid"><article v-for="a in assets" :key="a.id"><img :src="'/thumb/'+a.id"><h3>{{a.name}}</h3><small>{{a.tags.join(' · ')}}</small><p v-if="a.visual?.length">画面识别 · {{a.visual.join(" · ")}}</p><p v-if="a.similar">疑似相似 · {{a.similar}}</p><p v-if="a.copies.length">相同文件 · {{a.copies.join('、')}}</p></article></div>
+</main></div>
+<script>
+Vue.createApp({
+data:()=>({vm:false,library:false,mode:'demo',topics:'手机拍照怎么构图',duration:45,style:'paper',busy:false,error:'',jobs:[],assets:[],selected:'',board:[],q:'',state:''}),
+computed:{base(){return '/files/'+this.selected+'/'}},
+methods:{
+async api(url,body){
+const form=body instanceof FormData
+const r=await fetch(url,body?{method:'POST',headers:{'X-VF':'local',...form?{}:{'Content-Type':'application/json'}},body:form?body:JSON.stringify(body)}:{})
+if(!r.ok){let d=await r.json().catch(()=>({}));throw Error(typeof d.detail==='string'?d.detail:'请求失败 '+r.status)}
+return r.json()
+},
+async refresh(){this.jobs=await this.api('/jobs');const id=new URLSearchParams(location.search).get('version');const j=this.jobs.find(j=>j.status==='done'&&(!id||j.id===id));if(!this.selected&&j)await this.preview(j.id)},
+async preview(id){this.selected=id;this.board=await this.api(this.base+'storyboard.json')},
+async submit(){this.busy=true;this.error=''
+try{let script=null;if(this.mode==='file'){if(!this.$refs.script.files.length)throw Error('请选择脚本文件');script=JSON.parse(await this.$refs.script.files[0].text())}
+await this.api('/jobs',{topics:this.topics.split('\n').map(s=>s.trim()).filter(Boolean),ai:this.mode==='ai',duration:this.duration,style:this.style,script});await this.refresh()}finally{this.busy=false}},
+async retry(id){await this.api('/retry/'+id,{});await this.refresh()},
+async refreshAssets(){let d=await this.api('/assets?q='+encodeURIComponent(this.q));this.assets=d.items;this.state=d.state;this.vm=d.vm},
+async scan(){this.error='';this.q='';await this.api('/scan',{});await this.refreshAssets()},
+async upload(e){this.error='';for(const f of e.target.files){const d=new FormData();d.append('file',f);await this.api('/upload',d)}e.target.value='';await this.scan()}
+},
+errorCaptured(e){this.error=e.message;return false},
+async mounted(){window.addEventListener('unhandledrejection',e=>this.error=e.reason.message);this.$.appContext.config.errorHandler=e=>this.error=e.message;setInterval(()=>{this.refresh();if(this.state==='正在建库')this.refreshAssets()},2500);await this.refreshAssets();await this.refresh()}
+}).mount('#app')
+</script></html>
+

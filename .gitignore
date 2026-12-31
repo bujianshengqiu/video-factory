@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+output/
+benchmark/
+materials/*
+.env
+.ruff_cache/
+catalog/
+models/
+worker.log
+worker.out
+.comfy/
+comfy-runtime/
+generated/
+comfy*.log
